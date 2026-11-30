@@ -711,6 +711,72 @@ def validate_final(output: Path, evidence: Path) -> tuple[str, dict]:
     return output.read_text(encoding="utf-8"), proof
 
 
+PUBLISH_MAX_ATTEMPTS = 3
+PUBLISH_BACKOFF_SECONDS = (5, 15)
+READBACK_MAX_ATTEMPTS = 3
+READBACK_DELAY_SECONDS = 3
+
+
+def _gist_headers(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "aggregator-validated-publisher"}
+
+
+def _gist_patch(gist_id: str, token: str, files: dict) -> int | None:
+    """One PATCH attempt; returns the HTTP status, or None on transport failure."""
+    request = urllib.request.Request(f"https://api.github.com/gists/{gist_id}",
+              data=json.dumps({"files": files}).encode(), method="PATCH", headers=_gist_headers(token))
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return None
+
+
+def _gist_read_files(gist_id: str, token: str) -> dict | None:
+    """GET the gist and return {filename: content}; None when any file is unreadable."""
+    request = urllib.request.Request(f"https://api.github.com/gists/{gist_id}", headers=_gist_headers(token))
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            if response.status != 200:
+                return None
+            payload = json.loads(response.read().decode("utf-8"))
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return None
+    files = {}
+    for name, info in (payload.get("files") or {}).items():
+        if not isinstance(info, dict):
+            return None
+        if info.get("truncated"):
+            raw_url = info.get("raw_url")
+            if not raw_url:
+                return None
+            try:
+                raw_request = urllib.request.Request(raw_url, headers={"User-Agent": "aggregator-validated-publisher"})
+                with urllib.request.urlopen(raw_request, timeout=60) as raw_response:
+                    files[name] = raw_response.read().decode("utf-8")
+            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError, UnicodeDecodeError):
+                return None
+        elif isinstance(info.get("content"), str):
+            files[name] = info["content"]
+        else:
+            return None
+    return files
+
+
+def _readback_matches(gist_id: str, token: str, expected: dict) -> bool:
+    """Poll the gist until every published file matches the payload verbatim."""
+    for attempt in range(READBACK_MAX_ATTEMPTS):
+        if attempt:
+            time.sleep(READBACK_DELAY_SECONDS)
+        remote = _gist_read_files(gist_id, token)
+        if remote is not None and all(remote.get(name) == text for name, text in expected.items()):
+            return True
+    return False
+
+
 def publish(output: Path, evidence: Path, gist_id: str) -> None:
     content, proof = validate_final(output, evidence)
     token = os.environ.get("PUSH_TOKEN") or os.environ.get("GH_TOKEN")
@@ -718,19 +784,37 @@ def publish(output: Path, evidence: Path, gist_id: str) -> None:
         raise ValidationError("missing_publish_secret")
     if not re.fullmatch(r"[0-9a-fA-F]{20,64}", gist_id):
         raise ValidationError("invalid_gist_id")
-    request = urllib.request.Request(f"https://api.github.com/gists/{gist_id}",
-              data=json.dumps({"files": {"all.yaml": {"content": content}}}).encode(), method="PATCH",
-              headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "application/vnd.github+json",
-                       "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "aggregator-validated-publisher"})
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            if response.status != 200:
-                raise ValidationError("gist_publish_non_success")
-    except urllib.error.HTTPError as error:
-        raise ValidationError(f"gist_publish_http_{error.code}") from None
-    except (urllib.error.URLError, TimeoutError, OSError):
-        raise ValidationError("gist_publish_transport_failed") from None
-    print(f"[publish] timestamp={utc_now()} status=200 nodes={proof['counts']['published']}")
+    expected = {"all.yaml": content}
+    files = {name: {"content": text} for name, text in expected.items()}
+    attempts = 0
+    last_status = None
+    accepted = False
+    while attempts < PUBLISH_MAX_ATTEMPTS:
+        if attempts:
+            time.sleep(PUBLISH_BACKOFF_SECONDS[min(attempts - 1, len(PUBLISH_BACKOFF_SECONDS) - 1)])
+        attempts += 1
+        status = _gist_patch(gist_id, token, files)
+        if status == 200:
+            accepted = True
+            break
+        if status is not None and 400 <= status < 500:
+            raise ValidationError(f"gist_publish_http_{status}")
+        last_status = status
+    if accepted:
+        # A 200 alone is not proof the content landed; confirm by readback.
+        if not _readback_matches(gist_id, token, expected):
+            raise ValidationError("gist_publish_readback_mismatch")
+        print(f"[publish] timestamp={utc_now()} status=200 nodes={proof['counts']['published']} attempts={attempts} readback=verified")
+        return
+    # Every PATCH attempt failed at the 5xx/transport layer, so the write may
+    # still have landed with its response lost (run 46186654603, 2026-11-29).
+    # Recover only when the gist already holds exactly the validated payload.
+    if _readback_matches(gist_id, token, expected):
+        print(f"[publish] timestamp={utc_now()} status=200 nodes={proof['counts']['published']} attempts={attempts} readback=recovered recovered_by_readback=true")
+        return
+    if last_status is not None:
+        raise ValidationError(f"gist_publish_http_{last_status}")
+    raise ValidationError("gist_publish_transport_failed")
 
 
 def failed_report(path: Path, reason: str, phase="unknown") -> None:
