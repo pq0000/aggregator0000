@@ -49,7 +49,7 @@ if result_nodes: (output / 'all.yaml').write_text(yaml.safe_dump({'proxies': res
 cache = root / 'cache/config'
 cache.mkdir(parents=True)
 records = [{'name': node['name'], 'type': node['type'], 'server': node['server'], 'port': str(node.get('port', '')),
-            'speed': 500 if speed else 0} for node in result_nodes]
+            'speed': (int(config.get('min-speed', 300)) + 500) if speed else 0} for node in result_nodes]
 checked_at = '2001-01-01T00:00:00+00:00' if mode == 'stale' else datetime.now(timezone.utc).isoformat()
 (cache / 'results.json').write_text(json.dumps({'checkedAt': checked_at, 'speedTest': speed,
                                              'mediaCheck': config['media-check'], 'nodes': records}))
