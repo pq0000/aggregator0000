@@ -97,7 +97,7 @@ if not logging.getLogger().handlers:
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "subscribe"))
 from artifacts import export_node, node_fingerprint  # noqa: E402
 
-SUPPORTED_PROTOCOLS = frozenset({"vless", "anytls"})
+SUPPORTED_PROTOCOLS = frozenset({"vless", "anytls", "hysteria2"})
 SUBS_CHECK_VERSION = "1.6.5"
 SUBS_CHECK_COMMIT = "3c320fd58aff5235e16218c050ec5b8ce587e233"
 RECHECK_URL = "https://cp.cloudflare.com/generate_204"
@@ -258,6 +258,17 @@ def validate_node(node: dict) -> None:
         if not _port(node.get("port")):
             raise ValidationError("invalid_port")
         _text(node, "password")
+    elif protocol == "hysteria2":
+        if not _port(node.get("port")) and not (isinstance(node.get("ports"), str) and node["ports"].strip()):
+            raise ValidationError("invalid_port")
+        _text(node, "password")
+        # Only the advanced form is in scope (owner decision, 2026-12-03):
+        # an obfuscation layer — salamander or gecko — with its own password.
+        # Bare hysteria2 is rejected here; skip-cert-verify is already
+        # rejected globally above.
+        if node.get("obfs") not in ("salamander", "gecko"):
+            raise ValidationError("hysteria2_requires_obfs")
+        _text(node, "obfs-password")
     else:
         if not _port(node.get("port")):
             raise ValidationError("invalid_port")

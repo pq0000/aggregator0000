@@ -21,6 +21,7 @@ rename-node: false
 node-type:
   - vless
   - anytls
+  - hysteria2
 filter:
   - "\\|[0-2]?[0-9]%"
 media-check: true

@@ -274,14 +274,29 @@ class PipelineFixes(unittest.TestCase):
         self.assertEqual(manifest["equivalent_duplicate_count"], 0)
         self.assertEqual(manifest["isolation_reasons"]["engine_dedup_collision"], 2)
 
-    def test_protocol_scope_is_vless_and_anytls_only(self):
+    def test_protocol_scope_is_vless_anytls_and_hysteria2_only(self):
         config = yaml.safe_load((ROOT / "subscribe/subs-check-conf/config.yaml").read_text())
         self.assertEqual(set(config["node-type"]), set(filter_module.TARGET_PROTOCOLS))
-        self.assertEqual(set(filter_module.TARGET_PROTOCOLS), {"vless", "anytls"})
-        for protocol in ("masque", "mieru", "hysteria2", "ss", "trojan"):
+        self.assertEqual(set(filter_module.TARGET_PROTOCOLS), {"vless", "anytls", "hysteria2"})
+        for protocol in ("masque", "mieru", "ss", "trojan"):
             node = {"name": "offline-scope", "type": protocol, "server": "fixture.invalid", "port": 443}
             with self.assertRaisesRegex(validator.ValidationError, "unsupported_protocol"):
                 validator.validate_node(node)
+
+    def test_hysteria2_requires_advanced_obfs(self):
+        base = {"name": "offline-hy2", "type": "hysteria2", "server": "fixture.invalid",
+                "port": 443, "password": "fixture-password"}
+        with self.assertRaisesRegex(validator.ValidationError, "hysteria2_requires_obfs"):
+            validator.validate_node(dict(base))
+        with self.assertRaisesRegex(validator.ValidationError, "hysteria2_requires_obfs"):
+            validator.validate_node(dict(base, obfs="unknown-obfs", **{"obfs-password": "x"}))
+        with self.assertRaises(validator.ValidationError):
+            validator.validate_node(dict(base, obfs="salamander"))
+        validator.validate_node(dict(base, obfs="salamander", **{"obfs-password": "fixture-obfs"}))
+        validator.validate_node(dict(base, obfs="gecko", **{"obfs-password": "fixture-obfs"}))
+        skipping = dict(base, obfs="salamander", **{"obfs-password": "fixture-obfs", "skip-cert-verify": True})
+        with self.assertRaisesRegex(validator.ValidationError, "insecure_skip_cert_verify"):
+            validator.validate_node(skipping)
 
     def test_vless_requires_tls_or_reality_and_verified_certificates(self):
         plain = dict(NODE, tls=False)
