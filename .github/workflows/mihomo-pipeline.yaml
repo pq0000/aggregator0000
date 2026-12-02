@@ -209,7 +209,7 @@ jobs:
               if re.fullmatch(r'source-[a-zA-Z0-9_-]{4,64}', label):
                   values = [source.get(key) for key in ('parsed', 'in_aggregate', 'published', 'unique_contribution')]
                   if all(type(value) is int for value in values): lines.append(f"{label}: parsed/aggregate/published/unique={values}")
-          if report.get('status') == 'passed': lines.append('Speed rejection = request failed OR below 300 KB/s; never mislabeled dead. No backup pool published.')
+          if report.get('status') == 'passed': lines.append('Speed rejection = request failed OR below 1024 KB/s; never mislabeled dead. No backup pool published.')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream: stream.write('\n\n'.join(lines) + '\n')
           PY
       - name: Upload redacted statistics only (never raw nodes, runtime config, logs or snapshots)

@@ -13,7 +13,7 @@ alive-test-url: https://www.gstatic.com/generate_204
 # The runner retains this strict first-round threshold. Failed speed requests
 # and below-threshold nodes are counted separately from alive-stage failures.
 speed-test-url: https://speed.cloudflare.com/__down?bytes=10485760
-min-speed: 300
+min-speed: 1024
 download-timeout: 15
 download-mb: 5
 total-speed-limit: 0
