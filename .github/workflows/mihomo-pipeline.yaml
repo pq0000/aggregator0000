@@ -159,7 +159,7 @@ jobs:
             *) echo 'Unsupported runner architecture'; exit 1 ;;
           esac
           mkdir -p "$RUNNER_TEMP/subs-check-bin"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/subs-check.tar.gz" "https://github.com/beck-8/subs-check/releases/download/v1.6.5/${FILE}"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/subs-check.tar.gz" "https://github.com/beck-8/subs-check/releases/download/v1.6.6/${FILE}"
           printf '%s  %s\n' "$SHA256" "$RUNNER_TEMP/subs-check.tar.gz" | sha256sum --check --status
           tar -xzf "$RUNNER_TEMP/subs-check.tar.gz" -C "$RUNNER_TEMP/subs-check-bin" subs-check
           chmod +x "$RUNNER_TEMP/subs-check-bin/subs-check"
