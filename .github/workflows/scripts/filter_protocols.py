@@ -114,7 +114,7 @@ def filter_file(source: Path, destination: Path, *, collection_report: Path | No
               "isolation_reasons": dict(Counter(item["reason"] for item in isolated)),
               "isolation_protocols": dict(Counter(item["protocol"] for item in isolated)),
               "isolated_candidates": isolated, "aggregate_sha256": sha256_file(source),
-              "candidate_sha256": sha256_file(destination), "engine": "subs-check-1.6.5/mihomo-1.19.31"}
+              "candidate_sha256": sha256_file(destination), "engine": "subs-check-1.6.6/mihomo-1.19.34"}
     if report is not None:
         result["collection_sha256"] = sha256_file(collection_report)
     if manifest is not None:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fail-closed, credential-safe evidence and publication for subs-check v1.6.5.
+"""Fail-closed, credential-safe evidence and publication for subs-check v1.6.6.
 
-Upstream contract (tag 3c320fd): results.json lives beside each config in
+Upstream contract (tag 910c90d): results.json lives beside each config in
 cache/<config stem>, contains checkedAt/speedTest/mediaCheck/nodes, and records
 only final passing nodes. all.yaml has no alive field. SUCCESS_COUNT is sent to
 the callback after saving, even if a save failed. /api/status exposes actual
@@ -98,8 +98,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "subscribe"))
 from artifacts import export_node, node_fingerprint  # noqa: E402
 
 SUPPORTED_PROTOCOLS = frozenset({"vless", "anytls", "hysteria2"})
-SUBS_CHECK_VERSION = "1.6.5"
-SUBS_CHECK_COMMIT = "3c320fd58aff5235e16218c050ec5b8ce587e233"
+SUBS_CHECK_VERSION = "1.6.6"
+SUBS_CHECK_COMMIT = "910c90d29a1fa7b4e82eb4c23934f5a12548798f"
 RECHECK_URL = "https://cp.cloudflare.com/generate_204"
 MAX_AGE = 4 * 60 * 60
 COUNTERS = ("total", "aliveDone", "alivePass", "mediaDone", "filterPass", "speedDone", "speedPass")
@@ -363,7 +363,7 @@ def validate_collection(aggregate: Path, report_path: Path, expected=None) -> tu
 
 
 def upstream_dedup_key(node: dict) -> str:
-    # Match v1.6.5 proxy/dedup.go's fmt.Sprintf colon concatenation, including
+    # Match v1.6.6 proxy/dedup.go's fmt.Sprintf colon concatenation, including
     # its delimiter ambiguities. A tuple would miss collisions containing ':'.
     # Type, username and key fields are absent in that upstream key.
     text = lambda key: node.get(key) if isinstance(node.get(key), str) else ""
@@ -591,7 +591,7 @@ def validate_phase(run_dir: Path, phase: str) -> tuple[list[dict], dict]:
     if callback.get("parent_pid") != pid or pid <= 1:
         raise ValidationError("callback_from_wrong_process")
     version = str(callback.get("version", ""))
-    if not re.fullmatch(r"v?1\.6\.5-3c320fd[0-9a-f]{0,33}", version):
+    if not re.fullmatch(r"v?1\.6\.6-910c90d[0-9a-f]{0,33}", version):
         raise ValidationError("wrong_checker_version")
     fresh(meta["started_at"])
     fresh(callback["completed_at"], started_at=meta["started_at"])
@@ -662,7 +662,7 @@ def finalize(run_dir: Path, output: Path, evidence: Path, report_path: Path) -> 
               "isolated": filtered.get("quarantined_count", 0), "not_target": filtered.get("not_target_count", 0),
               "primary_alive_failed": primary["input_count"] - primary["pipeline"]["alivePass"],
               "media_or_policy_filtered": primary["pipeline"]["alivePass"] - primary["pipeline"]["filterPass"],
-              # v1.6.5 drops both below-threshold and speed request failures;
+              # v1.6.6 drops both below-threshold and speed request failures;
               # it does NOT retain enough evidence to split those two counts.
               "speed_failed_or_slow": primary["pipeline"]["filterPass"] - primary["passed"],
               "https_recheck_failed": recheck["input_count"] - recheck["passed"], "published": len(publish_nodes)}

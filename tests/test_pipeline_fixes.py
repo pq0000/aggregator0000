@@ -63,7 +63,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('X-API-Key') != config['api-key']:
             self.send_error(401); return
         if self.path == '/api/status': value = {'phase': 0, 'hasSpeedTest': speed, 'pipeline': pipeline}
-        elif self.path == '/api/version': value = {'version': '1.6.4-old' if mode == 'wrong_version' else '1.6.5-3c320fd'}
+        elif self.path == '/api/version': value = {'version': '1.6.4-old' if mode == 'wrong_version' else '1.6.6-910c90d'}
         else: self.send_error(404); return
         body = json.dumps(value).encode()
         self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)

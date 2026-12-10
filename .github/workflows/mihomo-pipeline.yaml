@@ -154,8 +154,8 @@ jobs:
         run: |
           set -euo pipefail
           case "$(uname -m)" in
-            x86_64) FILE=subs-check_Linux_x86_64.tar.gz; SHA256=63c4798a89c499f48971885166d3756f140ea99a57e25774fe8e4ad3fe37a62d ;;
-            aarch64) FILE=subs-check_Linux_aarch64.tar.gz; SHA256=81145cb7fcda2649da26bcc8231f27e499e6d5942dea892ba15a9e8b80ea795d ;;
+            x86_64) FILE=subs-check_Linux_x86_64.tar.gz; SHA256=5497f03d5535515562fe1f037d2ba230c2f62b14e08a97bd004213c1d993cec6 ;;
+            aarch64) FILE=subs-check_Linux_aarch64.tar.gz; SHA256=5631d05a0e634c227d1ebd4d0778f3e3c017fb170b8f443f6f34109a275bf14f ;;
             *) echo 'Unsupported runner architecture'; exit 1 ;;
           esac
           mkdir -p "$RUNNER_TEMP/subs-check-bin"

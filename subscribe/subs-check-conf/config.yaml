@@ -1,4 +1,4 @@
-# Pinned subs-check v1.6.5 (embedded mihomo v1.19.31 supports all four types).
+# Pinned subs-check v1.6.6 (embedded mihomo v1.19.34 supports all four types).
 # run_subs_check.sh makes a private per-round copy; never give this process
 # a remote saver, history nodes, global kill callback or publish token.
 print-progress: false
