@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 from copy import deepcopy
 from dataclasses import dataclass, field, fields
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, TypeVar
+from zoneinfo import ZoneInfo
 
 import utils
 from config.parse import Node, ObjectNode
@@ -50,6 +52,35 @@ def _parse_source_rule(obj: ObjectNode, push_to: list[str] | None = None) -> dic
     }
 
 
+_DATE_PLACEHOLDER = re.compile(r"\{(YYYYMMDD|YYYY-MM-DD|YYYY|MM|DD)([+-]\d+)?\}")
+_DATE_FORMATS = {
+    "YYYYMMDD": "%Y%m%d",
+    "YYYY-MM-DD": "%Y-%m-%d",
+    "YYYY": "%Y",
+    "MM": "%m",
+    "DD": "%d",
+}
+
+
+def expand_date_placeholders(url: str, now: datetime | None = None) -> str:
+    """Expand date placeholders in a subscribe URL (Asia/Shanghai).
+
+    Supported: {YYYYMMDD}, {YYYY-MM-DD}, {YYYY}, {MM}, {DD}, each with an
+    optional day offset such as {YYYYMMDD-1} for yesterday. Unknown
+    placeholders are left untouched. Dated-file subscription sites publish a
+    new file per day, so a fixed URL rots within a day; templates stay valid.
+    """
+    if "{" not in url:
+        return url
+    base = now or datetime.now(ZoneInfo("Asia/Shanghai"))
+
+    def _replace(match: re.Match[str]) -> str:
+        offset = int(match.group(2)) if match.group(2) else 0
+        return (base + timedelta(days=offset)).strftime(_DATE_FORMATS[match.group(1)])
+
+    return _DATE_PLACEHOLDER.sub(_replace, url)
+
+
 @dataclass
 class NodeInput:
     subscribe: str | list[str] = ""
@@ -64,9 +95,9 @@ class NodeInput:
 
     def subscribe_list(self) -> list[str]:
         if isinstance(self.subscribe, list):
-            return [utils.trim(item) for item in self.subscribe if utils.trim(item)]
+            return [expand_date_placeholders(utils.trim(item)) for item in self.subscribe if utils.trim(item)]
         text = utils.trim(self.subscribe)
-        return [text] if text else []
+        return [expand_date_placeholders(text)] if text else []
 
 
 @dataclass
