@@ -31,6 +31,7 @@ from outbound import verify
 
 import subconverter
 from clash import is_mihomo
+from outbound.naive import parse_naive_uri
 
 EMAILS_DOMAINS = [
     "gmail.com",
@@ -778,10 +779,39 @@ class AirPort:
         if not text:
             return []
 
+        # NaiveProxy share links are parsed natively: subconverter does not
+        # know the naive schemes and would drop or choke on them. Extract
+        # them (including from base64-wrapped lists) before conversion and
+        # merge the parsed nodes back at the end.
+        naive_nodes: list[dict[str, object]] = []
+        plain = text
+        was_b64 = utils.isb64encode(text)
+        if was_b64:
+            try:
+                plain = base64.b64decode(text + "=" * (-len(text) % 4)).decode("utf-8", "ignore")
+            except Exception:
+                plain = text
+                was_b64 = False
+        if "naive" in plain.lower():
+            kept_lines = []
+            for line in plain.splitlines():
+                stripped = line.strip()
+                if stripped.lower().startswith(("naive://", "naive+https://", "naive+quic://")):
+                    node = parse_naive_uri(stripped)
+                    if node:
+                        naive_nodes.append(node)
+                else:
+                    kept_lines.append(line)
+            if naive_nodes:
+                remainder = "\n".join(kept_lines).strip()
+                if not remainder:
+                    return [n for n in naive_nodes if verify(n, special)] if do_verify else naive_nodes
+                text = base64.b64encode(remainder.encode("utf-8")).decode("utf-8") if was_b64 else remainder
+
         # Native Mihomo YAML already contains the full modern connection schema.
         # Converting it through subconverter can discard REALITY/Mieru/MASQUE fields.
         if re.search(r"^proxies\s*:", text, flags=re.MULTILINE):
-            nodes = load_nodes(text)
+            nodes = load_nodes(text) + naive_nodes
             return [node for node in nodes if verify(node, special)] if do_verify else nodes
 
         is_b64encode, is_json, is_yaml = False, False, False
@@ -832,7 +862,7 @@ class AirPort:
             if not success:
                 logger.error("cannot generate subconverter config file")
                 os.remove(v2ray_file)
-                return []
+                return [n for n in naive_nodes if verify(n, special)] if do_verify else naive_nodes
 
             time.sleep(random.random())
             success = subconverter.convert(binname=program, artifact=artifact)
@@ -840,7 +870,7 @@ class AirPort:
 
             os.remove(v2ray_file)
             if not success:
-                return []
+                return [n for n in naive_nodes if verify(n, special)] if do_verify else naive_nodes
 
             document = ""
             try:
@@ -853,6 +883,7 @@ class AirPort:
         else:
             nodes = load_nodes(text)
 
+        nodes = nodes + naive_nodes
         if not nodes:
             return []
         if do_verify:

@@ -97,7 +97,7 @@ if not logging.getLogger().handlers:
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "subscribe"))
 from artifacts import export_node, node_fingerprint  # noqa: E402
 
-SUPPORTED_PROTOCOLS = frozenset({"vless", "anytls", "hysteria2"})
+SUPPORTED_PROTOCOLS = frozenset({"vless", "anytls", "hysteria2", "naive"})
 SUBS_CHECK_VERSION = "1.6.6"
 SUBS_CHECK_COMMIT = "910c90d29a1fa7b4e82eb4c23934f5a12548798f"
 RECHECK_URL = "https://cp.cloudflare.com/generate_204"
@@ -258,6 +258,16 @@ def validate_node(node: dict) -> None:
         if not _port(node.get("port")):
             raise ValidationError("invalid_port")
         _text(node, "password")
+    elif protocol == "naive":
+        if not _port(node.get("port")):
+            raise ValidationError("invalid_port")
+        _text(node, "username")
+        _text(node, "password")
+        # Only encrypted transports (owner decision, 2026-12-28): https or
+        # quic. Plain http is cleartext; skip-cert-verify is already
+        # rejected globally above.
+        if node.get("protocol", "https") not in ("https", "quic"):
+            raise ValidationError("naive_requires_https_or_quic")
     elif protocol == "hysteria2":
         if not _port(node.get("port")) and not (isinstance(node.get("ports"), str) and node["ports"].strip()):
             raise ValidationError("invalid_port")

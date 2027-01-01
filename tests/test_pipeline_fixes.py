@@ -274,10 +274,10 @@ class PipelineFixes(unittest.TestCase):
         self.assertEqual(manifest["equivalent_duplicate_count"], 0)
         self.assertEqual(manifest["isolation_reasons"]["engine_dedup_collision"], 2)
 
-    def test_protocol_scope_is_vless_anytls_and_hysteria2_only(self):
+    def test_protocol_scope_is_vless_anytls_hysteria2_and_naive_only(self):
         config = yaml.safe_load((ROOT / "subscribe/subs-check-conf/config.yaml").read_text())
         self.assertEqual(set(config["node-type"]), set(filter_module.TARGET_PROTOCOLS))
-        self.assertEqual(set(filter_module.TARGET_PROTOCOLS), {"vless", "anytls", "hysteria2"})
+        self.assertEqual(set(filter_module.TARGET_PROTOCOLS), {"vless", "anytls", "hysteria2", "naive"})
         for protocol in ("masque", "mieru", "ss", "trojan"):
             node = {"name": "offline-scope", "type": protocol, "server": "fixture.invalid", "port": 443}
             with self.assertRaisesRegex(validator.ValidationError, "unsupported_protocol"):

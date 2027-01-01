@@ -22,6 +22,7 @@ node-type:
   - vless
   - anytls
   - hysteria2
+  - naive
 filter:
   - "\\|[0-2]?[0-9]%"
 media-check: true

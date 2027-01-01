@@ -7,6 +7,7 @@ from outbound.common import QuotedStr, endpoint_key, quoted_scalar
 from outbound.hysteria import Hysteria2Verifier, HysteriaVerifier
 from outbound.http import HttpVerifier, Socks5Verifier
 from outbound.mieru import MieruVerifier
+from outbound.naive import NaiveVerifier
 from outbound.overlay import EasyTierVerifier, TailscaleVerifier, ZeroTierVerifier
 from outbound.quic import ShadowQuicVerifier, TuicVerifier
 from outbound.shadowsocks import ShadowsocksRVerifier, ShadowsocksVerifier
@@ -29,6 +30,7 @@ register(
     HttpVerifier(),
     Socks5Verifier(),
     AnyTLSVerifier(),
+    NaiveVerifier(),
     HysteriaVerifier(),
     Hysteria2Verifier(),
     TuicVerifier(),
